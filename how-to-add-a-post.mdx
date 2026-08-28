@@ -1,0 +1,131 @@
+---
+title: How to add a post
+date: 2026-08-25
+summary: A reference for future me — file layout, images, frontmatter, and the components a post can use.
+tags: ["meta", "reference"]
+---
+
+A post is either a single file or a folder. Use a folder as soon as it needs
+a picture.
+
+```
+content/blog/
+  a-quick-note.mdx                 -> /blog/a-quick-note
+  tracing-syscalls/                -> /blog/tracing-syscalls
+    index.mdx
+    flamegraph.png
+```
+
+## Folders are for you, not for the URL
+
+Any folder **without** an `index.mdx` is treated as organisation and walked
+straight through. A folder **with** one is a post. So all of these serve at
+`/blog/tracing-syscalls`:
+
+```
+content/blog/tracing-syscalls/index.mdx
+content/blog/2026/tracing-syscalls/index.mdx
+content/blog/kernel/2026/tracing-syscalls/index.mdx
+```
+
+Group by year or topic whenever the flat list gets unwieldy. Nothing moves,
+no link breaks. The only rule is that **slugs are unique** — two posts
+resolving to the same URL fails the build and names both files.
+
+## Frontmatter
+
+```yaml
+---
+title: Tracing syscalls
+date: 2026-09-14
+summary: One sentence shown on the index.
+tags: ["kernel", "notes"]
+journey: Road to OSCP
+part: 3
+draft: false
+---
+```
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `title` | yes | Shown on the index and as the page title |
+| `date` | yes | `YYYY-MM-DD`; sorts the feed, newest first |
+| `summary` | no | One line under the title on the index |
+| `tags` | no | Rendered as chips |
+| `draft` | no | `true` hides it from the built site |
+| `journey` | no | Name of a series this post belongs to |
+| `part` | no | Position in that series |
+
+Drafts still show up in `npm run dev`, marked with a chip.
+
+## Pictures
+
+Drop the image in the post's folder and reference it by filename:
+
+```mdx
+<Figure
+  src="flamegraph.png"
+  alt="Flamegraph of the traced process"
+  caption="Most of the time is in the scheduler."
+/>
+```
+
+`alt` is required. `caption` is optional. Add `priority` on the one image
+above the fold, if there is one.
+
+The build measures the file and hands the real dimensions to `next/image`,
+so pictures never shift the text as they load, and they are lazy-loaded and
+served in a modern format automatically. Images are copied to `public/blog/`
+by `npm run sync`, which also runs before `dev` and `build` — you never call
+it directly.
+
+## Animations
+
+Framer Motion is wired in for when a diagram needs to move to make sense.
+
+`<Steps>` walks through a sequence, animating each item in as it scrolls
+into view. Numbers are generated, so inserting a step does not renumber
+anything by hand:
+
+```mdx
+<Steps>
+  <Step title="Enumerate wide">Full port range first.</Step>
+  <Step title="Set a stall timer">Fifteen minutes is a signal.</Step>
+</Steps>
+```
+
+`<FadeIn>` brings a single block in when it is reached:
+
+```mdx
+<FadeIn>
+The point I want to land after the setup.
+</FadeIn>
+```
+
+`<Motion>` is the escape hatch — it is `motion.div`, so any Framer Motion
+prop works:
+
+```mdx
+<Motion animate={{ x: [0, 12, 0] }}
+        transition={{ repeat: Infinity, duration: 2 }}>
+  something that needs to drift
+</Motion>
+```
+
+`Steps` and `FadeIn` check `prefers-reduced-motion` and render plainly when
+it is set. `Motion` cannot — with arbitrary props there is no safe way to
+strip the movement, so that one is on you.
+
+## Writing
+
+Standard Markdown works, including tables and task lists. Use `##` for
+section breaks; those get a hairline above them. Skip `#` entirely — the
+frontmatter title is already the `h1`.
+
+## Publishing
+
+```bash
+git add content/blog/tracing-syscalls
+git commit -m "post: tracing syscalls"
+git push
+```
